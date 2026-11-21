@@ -71,21 +71,52 @@ func isTypedFieldDefOf(cc *compileCtx, cd Value) bool {
 	return cd.IsTruthy() && (jsIn(cd, "field") || aggIs(cd, "count")) && jsIn(cd, "type")
 }
 
-func isValueDef(cd Value) bool { return hasProperty(cd, "value") }
+// isValueDef is hasProperty(cd, 'value') in 6.4; 5.8 asks
+// `channelDef && 'value' in channelDef`, which a prototype the clone gave cd
+// answers too, and which throws on a truthy primitive.
+func isValueDef(cc *compileCtx, cd Value) bool {
+	if cc != nil && cc.v5 {
+		return cd.IsTruthy() && jsIn(cd, "value")
+	}
+	return hasProperty(cd, "value")
+}
 
 func isScaleFieldDef(cd Value) bool { return hasProperty(cd, "scale") || hasProperty(cd, "sort") }
 
-func isPositionFieldOrDatumDef(cd Value) bool {
-	return hasProperty(cd, "axis") || hasProperty(cd, "stack") || hasProperty(cd, "impute")
+// The guide and format predicates are hasProperty in 6.4; 5.8 asks
+// `channelDef && 'key' in channelDef`, which a prototype the clone gave the
+// def answers too, and which throws on a truthy primitive.
+func inDef(cc *compileCtx, cd Value, keys ...string) bool {
+	if cc != nil && cc.v5 {
+		if !cd.IsTruthy() {
+			return false
+		}
+		for _, k := range keys {
+			if jsIn(cd, k) {
+				return true
+			}
+		}
+		return false
+	}
+	for _, k := range keys {
+		if hasProperty(cd, k) {
+			return true
+		}
+	}
+	return false
 }
 
-func isMarkPropFieldOrDatumDef(cd Value) bool { return hasProperty(cd, "legend") }
-
-func isStringFieldOrDatumDef(cd Value) bool {
-	return hasProperty(cd, "format") || hasProperty(cd, "formatType")
+func isPositionFieldOrDatumDef(cc *compileCtx, cd Value) bool {
+	return inDef(cc, cd, "axis", "stack", "impute")
 }
 
-func isFacetFieldDef(cd Value) bool { return hasProperty(cd, "header") }
+func isMarkPropFieldOrDatumDef(cc *compileCtx, cd Value) bool { return inDef(cc, cd, "legend") }
+
+func isStringFieldOrDatumDef(cc *compileCtx, cd Value) bool {
+	return inDef(cc, cd, "format", "formatType")
+}
+
+func isFacetFieldDef(cc *compileCtx, cd Value) bool { return inDef(cc, cd, "header") }
 
 func isOrderOnlyDef(cc *compileCtx, cd Value) bool {
 	return !cc.v5 && hasProperty(cd, "sort") && !hasProperty(cd, "field")
@@ -110,9 +141,9 @@ func hasConditionalFieldOrDatumDef(cc *compileCtx, cd Value) bool {
 	return c.IsTruthy() && !c.IsArr() && isFieldOrDatumDef(cc, c)
 }
 
-func hasConditionalValueDef(cd Value) bool {
+func hasConditionalValueDef(cc *compileCtx, cd Value) bool {
 	c := cd.Get("condition")
-	return c.IsTruthy() && (c.IsArr() || isValueDef(c))
+	return c.IsTruthy() && (c.IsArr() || isValueDef(cc, c))
 }
 
 func isContinuousFieldOrDatumDef(cc *compileCtx, cd Value) bool {
@@ -360,13 +391,13 @@ func defaultTitle(cc *compileCtx, fd Value, config Value) Value {
 }
 
 // getGuide returns the axis, legend or header object of a def, if any.
-func getGuide(fd Value) Value {
+func getGuide(cc *compileCtx, fd Value) Value {
 	switch {
-	case isPositionFieldOrDatumDef(fd) && fd.Get("axis").IsTruthy():
+	case isPositionFieldOrDatumDef(cc, fd) && fd.Get("axis").IsTruthy():
 		return fd.Get("axis")
-	case isMarkPropFieldOrDatumDef(fd) && fd.Get("legend").IsTruthy():
+	case isMarkPropFieldOrDatumDef(cc, fd) && fd.Get("legend").IsTruthy():
 		return fd.Get("legend")
-	case isFacetFieldDef(fd) && fd.Get("header").IsTruthy():
+	case isFacetFieldDef(cc, fd) && fd.Get("header").IsTruthy():
 		return fd.Get("header")
 	}
 	return undef
@@ -375,7 +406,7 @@ func getGuide(fd Value) Value {
 // title is upstream's title(): the guide title, else the def's title, else
 // (when includeDefault) the default formatted title.
 func fieldTitle(cc *compileCtx, fod Value, config Value, allowDisabling, includeDefault bool) Value {
-	guideTitle := getGuide(fod).Get("title")
+	guideTitle := getGuide(cc, fod).Get("title")
 	if !isFieldDef(cc, fod) {
 		return coalesce(guideTitle, fod.Get("title"))
 	}
@@ -389,11 +420,11 @@ func fieldTitle(cc *compileCtx, fod Value, config Value, allowDisabling, include
 	return coalesce(guideTitle, fod.Get("title"), def)
 }
 
-func getFormatMixins(fd Value) (format, formatType Value) {
-	if isStringFieldOrDatumDef(fd) {
+func getFormatMixins(cc *compileCtx, fd Value) (format, formatType Value) {
+	if isStringFieldOrDatumDef(cc, fd) {
 		return fd.Get("format"), fd.Get("formatType")
 	}
-	g := getGuide(fd)
+	g := getGuide(cc, fd)
 	return g.Get("format"), g.Get("formatType")
 }
 
@@ -480,7 +511,7 @@ func initChannelDef(cc *compileCtx, cd Value, channel string, config Value, comp
 }
 
 func initFieldOrDatumDef(cc *compileCtx, fd Value, channel string, config Value, compositeMark bool) Value {
-	if isStringFieldOrDatumDef(fd) {
+	if isStringFieldOrDatumDef(cc, fd) {
 		formatType := fd.Get("formatType")
 		if isCustomFormatType(formatType) && !config.Get("customFormatTypes").IsTruthy() {
 			cc.warn(msgCustomFormatTypeNotAllowed(channel))
@@ -489,11 +520,11 @@ func initFieldOrDatumDef(cc *compileCtx, fd Value, channel string, config Value,
 	} else {
 		guideType := ""
 		switch {
-		case isPositionFieldOrDatumDef(fd):
+		case isPositionFieldOrDatumDef(cc, fd):
 			guideType = "axis"
-		case isMarkPropFieldOrDatumDef(fd):
+		case isMarkPropFieldOrDatumDef(cc, fd):
 			guideType = "legend"
-		case isFacetFieldDef(fd):
+		case isFacetFieldDef(cc, fd):
 			guideType = "header"
 		}
 		if guideType != "" && fd.Get(guideType).IsTruthy() {
@@ -509,10 +540,10 @@ func initFieldOrDatumDef(cc *compileCtx, fd Value, channel string, config Value,
 	if isFieldDef(cc, fd) {
 		return initFieldDef(cc, fd, channel, compositeMark)
 	}
-	return initDatumDef(fd)
+	return initDatumDef(cc, fd)
 }
 
-func initDatumDef(dd Value) Value {
+func initDatumDef(cc *compileCtx, dd Value) Value {
 	if dd.Get("type").IsTruthy() {
 		return dd
 	}
@@ -523,7 +554,7 @@ func initDatumDef(dd Value) Value {
 		t = jsval.Str("quantitative")
 	case datum.IsStr():
 		t = jsval.Str("nominal")
-	case isDateTime(datum):
+	case isDateTime(cc, datum):
 		t = jsval.Str("temporal")
 	}
 	o := cloneObj(dd.ObjValue())
@@ -598,7 +629,7 @@ func initFieldDef(cc *compileCtx, fd Value, channel string, compositeMark bool) 
 			return jsval.Obj(spread(cloneObj(fieldDef), mkv("sort", mkv("encoding", sort[1:], "order", "descending"))))
 		}
 	}
-	if isFacetFieldDef(fdv) {
+	if isFacetFieldDef(cc, fdv) {
 		header := fieldDef.Lookup("header")
 		if header.IsTruthy() {
 			if orient := header.Get("orient"); orient.IsTruthy() {
@@ -613,7 +644,7 @@ func initFieldDef(cc *compileCtx, fd Value, channel string, compositeMark bool) 
 }
 
 func isFieldOrDatumDefForTimeFormat(cc *compileCtx, fd Value) bool {
-	_, ft := getFormatMixins(fd)
+	_, ft := getFormatMixins(cc, fd)
 	return (ft.IsStr() && ft.StrValue() == "time") || (!ft.IsTruthy() && isTemporalFieldDef(cc, fd))
 }
 
@@ -640,7 +671,7 @@ func valueExpr(cc *compileCtx, v Value, timeUnit Value, typ string, wrapTime, un
 		expr = v.Get("expr")
 	case isSignalRef(cc, v):
 		expr = v.Get("signal")
-	case isDateTime(v):
+	case isDateTime(cc, v):
 		isTime = true
 		expr = jsval.Str(dateTimeToExpr(cc, v))
 	case v.IsStr() || v.IsNum():

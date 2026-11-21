@@ -853,7 +853,7 @@ func axisLabelsEncode(m *unitModel, channel string, specified Value) Value {
 		return withText(formatCustomType(cc, fod, format, formatType, "", false, config, "datum.value"))
 	} else if format.IsUndefined() && formatType.IsUndefined() && config.Get("customFormatTypes").IsTruthy() {
 		if channelDefType(fod) == "quantitative" {
-			if isPositionFieldOrDatumDef(fod) && fod.Get("stack").IsStr() && fod.Get("stack").StrValue() == "normalize" && config.Get("normalizedNumberFormatType").IsTruthy() {
+			if isPositionFieldOrDatumDef(cc, fod) && fod.Get("stack").IsStr() && fod.Get("stack").StrValue() == "normalize" && config.Get("normalizedNumberFormatType").IsTruthy() {
 				return withText(formatCustomType(cc, fod, config.Get("normalizedNumberFormat"), config.Get("normalizedNumberFormatType"), "", false, config, "datum.value"))
 			} else if config.Get("numberFormatType").IsTruthy() {
 				return withText(formatCustomType(cc, fod, config.Get("numberFormat"), config.Get("numberFormatType"), "", false, config, "datum.value"))

@@ -422,7 +422,13 @@ func (n *xformNode) assembleImpute() []Value {
 	}
 	it := mk("type", "impute", "field", impute, "key", key)
 	if keyvals.IsTruthy() {
-		if hasProperty(keyvals, "stop") {
+		// isImputeSequence: hasProperty(t, 'stop') in 6.4; 5.8 asks
+		// t?.['stop'] !== undefined, which reads through a prototype.
+		sequence := hasProperty(keyvals, "stop")
+		if n.cc.v5 {
+			sequence = !jsProp(keyvals, "stop").IsUndefined()
+		}
+		if sequence {
 			// const {start = 0, stop, step} = keyvals (the default for an
 			// undefined start only), then [start, stop, ...].join(','),
 			// which writes null as "".
@@ -500,14 +506,16 @@ func makeImputeFromEncoding(parent dfNode, m *unitModel) dfNode {
 
 // ---- transform constructors that normalize their input ----
 
-func newDensityNode(cc *compileCtx, parent dfNode, t Value) dfNode {
-	t = duplicate(ccOf(parent), t)
+func newDensityNode(cc *compileCtx, parent dfNode, transform Value) dfNode {
+	t := duplicate(ccOf(parent), transform)
 	as := t.Get("as")
 	o := cloneObj(t.ObjValue())
 	o.Set("as", arr(coalesce(jsIndex(as, 0), jsval.Str("value")), coalesce(jsIndex(as, 1), jsval.Str("density"))))
 	if cc.v5 {
 		// 5.8 has no `resolve`; grouped densities default to 200 steps.
-		if t.Get("groupby").IsTruthy() && t.Get("minsteps").IsNullish() && t.Get("maxsteps").IsNullish() && t.Get("steps").IsNullish() {
+		// Upstream tests the transform it was given, not its copy: a
+		// "__proto__" member is a key there, and the copy's prototype.
+		if transform.Get("groupby").IsTruthy() && transform.Get("minsteps").IsNullish() && transform.Get("maxsteps").IsNullish() && transform.Get("steps").IsNullish() {
 			o.Set("steps", jsval.Int(200))
 		}
 	} else {
@@ -935,7 +943,7 @@ func geoPair(m *unitModel, coords [2]string) Value {
 			pair[i] = def.Get("field")
 		case isDatumDefOf(m.b().ctx, def):
 			pair[i] = mkv("expr", def.Get("datum").AsString())
-		case isValueDef(def):
+		case isValueDef(cc, def):
 			pair[i] = mkv("expr", def.Get("value").AsString())
 		default:
 			pair[i] = undef

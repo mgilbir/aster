@@ -272,7 +272,7 @@ func defaultScaleType(cc *compileCtx, channel string, fieldDef Value, mark Value
 		if isRelativeBandSize(cc, mark.Get(jsKey(getSizeChannel(channel)))) {
 			return "band"
 		}
-		if isPositionFieldOrDatumDef(fieldDef) && fieldDef.Get("axis").Get("tickBand").IsTruthy() {
+		if isPositionFieldOrDatumDef(cc, fieldDef) && fieldDef.Get("axis").Get("tickBand").IsTruthy() {
 			return "band"
 		}
 		return "point"
@@ -357,7 +357,7 @@ func parseUnitScaleProperty(u *unitModel, property string) {
 				switch property {
 				case "domainMax", "domainMin":
 					timeUnit, typ := fod.Get("timeUnit"), channelDefType(fod)
-					if isDateTime(specifiedValue) || typ == "temporal" || timeUnit.IsTruthy() {
+					if isDateTime(cc, specifiedValue) || typ == "temporal" || timeUnit.IsTruthy() {
 						localCmpt.set(property, mkv("signal", valueExpr(u.ctx, specifiedValue, timeUnit, typ, false, false)), true)
 					} else {
 						localCmpt.set(property, specifiedValue, true)

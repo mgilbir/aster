@@ -459,10 +459,12 @@ var (
 	dayNames   = []string{"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"}
 )
 
-func isDateTime(v Value) bool {
+// isDateTime asks hasProperty(o, part) for each time unit part in 6.4; 5.8
+// asks `part in o`, which a prototype the clone gave o answers too.
+func isDateTime(cc *compileCtx, v Value) bool {
 	if v.IsTruthy() && isObject(v) {
 		for _, p := range timeUnitParts {
-			if hasProperty(v, p) {
+			if cc != nil && cc.v5 && jsIn(v, p) || hasProperty(v, p) {
 				return true
 			}
 		}
