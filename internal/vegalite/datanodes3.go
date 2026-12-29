@@ -422,7 +422,13 @@ func (n *xformNode) assembleImpute() []Value {
 	}
 	it := mk("type", "impute", "field", impute, "key", key)
 	if keyvals.IsTruthy() {
-		if hasProperty(keyvals, "stop") {
+		// isImputeSequence: hasProperty(t, 'stop') in 6.4; 5.8 asks
+		// t?.['stop'] !== undefined, which reads through a prototype.
+		sequence := hasProperty(keyvals, "stop")
+		if n.cc.v5 {
+			sequence = !jsProp(keyvals, "stop").IsUndefined()
+		}
+		if sequence {
 			// const {start = 0, stop, step} = keyvals (the default for an
 			// undefined start only), then [start, stop, ...].join(','),
 			// which writes null as "".
@@ -500,14 +506,16 @@ func makeImputeFromEncoding(parent dfNode, m *unitModel) dfNode {
 
 // ---- transform constructors that normalize their input ----
 
-func newDensityNode(cc *compileCtx, parent dfNode, t Value) dfNode {
-	t = duplicate(ccOf(parent), t)
+func newDensityNode(cc *compileCtx, parent dfNode, transform Value) dfNode {
+	t := duplicate(ccOf(parent), transform)
 	as := t.Get("as")
-	o := cloneObj(t.ObjValue())
+	o := t.ObjValue() // upstream assigns on its copy, which keeps the copy's prototype
 	o.Set("as", arr(coalesce(jsIndex(as, 0), jsval.Str("value")), coalesce(jsIndex(as, 1), jsval.Str("density"))))
 	if cc.v5 {
 		// 5.8 has no `resolve`; grouped densities default to 200 steps.
-		if t.Get("groupby").IsTruthy() && t.Get("minsteps").IsNullish() && t.Get("maxsteps").IsNullish() && t.Get("steps").IsNullish() {
+		// Upstream tests the transform it was given, not its copy: a
+		// "__proto__" member is a key there, and the copy's prototype.
+		if transform.Get("groupby").IsTruthy() && transform.Get("minsteps").IsNullish() && transform.Get("maxsteps").IsNullish() && transform.Get("steps").IsNullish() {
 			o.Set("steps", jsval.Int(200))
 		}
 	} else {
@@ -519,7 +527,7 @@ func newDensityNode(cc *compileCtx, parent dfNode, t Value) dfNode {
 func newFoldNode(parent dfNode, t Value) dfNode {
 	t = duplicate(ccOf(parent), t)
 	as := t.Get("as")
-	o := cloneObj(t.ObjValue())
+	o := t.ObjValue() // upstream assigns on its copy, which keeps the copy's prototype
 	o.Set("as", arr(coalesce(jsIndex(as, 0), jsval.Str("key")), coalesce(jsIndex(as, 1), jsval.Str("value"))))
 	return newXform(parent, "fold", jsval.Obj(o))
 }
@@ -544,7 +552,7 @@ func newFlattenNode(parent dfNode, t Value) dfNode {
 		}
 		out = append(out, coalesce(a, f))
 	}
-	o := cloneObj(t.ObjValue())
+	o := t.ObjValue() // upstream assigns on its copy, which keeps the copy's prototype
 	o.Set("as", jsval.Arr(out))
 	return newXform(parent, "flatten", jsval.Obj(o))
 }
@@ -552,15 +560,18 @@ func newFlattenNode(parent dfNode, t Value) dfNode {
 func newQuantileNode(parent dfNode, t Value) dfNode {
 	t = duplicate(ccOf(parent), t)
 	as := t.Get("as")
-	o := cloneObj(t.ObjValue())
+	o := t.ObjValue() // upstream assigns on its copy, which keeps the copy's prototype
 	o.Set("as", arr(coalesce(jsIndex(as, 0), jsval.Str("prob")), coalesce(jsIndex(as, 1), jsval.Str("value"))))
 	return newXform(parent, "quantile", jsval.Obj(o))
 }
 
 func newRegressionNode(parent dfNode, t Value, kind string, field string) dfNode {
+	// Upstream assigns as on its copy, which keeps the copy's prototype
+	// (5.8's clone makes a "__proto__" member one, and assemble then reads
+	// on through it), and defaults as from the transform it was given.
 	t2 := duplicate(ccOf(parent), t)
 	as := t2.Get("as")
-	o := cloneObj(t2.ObjValue())
+	o := t2.ObjValue()
 	o.Set("as", arr(coalesce(jsIndex(as, 0), t.Get("on")), coalesce(jsIndex(as, 1), t.Get(field))))
 	return newXform(parent, kind, jsval.Obj(o))
 }
@@ -935,7 +946,7 @@ func geoPair(m *unitModel, coords [2]string) Value {
 			pair[i] = def.Get("field")
 		case isDatumDefOf(m.b().ctx, def):
 			pair[i] = mkv("expr", def.Get("datum").AsString())
-		case isValueDef(def):
+		case isValueDef(cc, def):
 			pair[i] = mkv("expr", def.Get("value").AsString())
 		default:
 			pair[i] = undef

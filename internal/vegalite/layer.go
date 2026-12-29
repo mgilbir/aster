@@ -1,6 +1,8 @@
 package vegalite
 
 import (
+	"strconv"
+
 	"github.com/mgilbir/aster/internal/jsval"
 )
 
@@ -36,7 +38,7 @@ func newLayerModel(cc *compileCtx, spec Value, parent Model, parentGivenName str
 	l := &layerModel{}
 	var resolve *resolveIndex
 	if r := spec.Get("resolve"); r.IsObj() {
-		resolve = resolveFromSpec(r)
+		resolve = resolveFromSpec(cc, r)
 	}
 	l.modelBase = newModelBase(cc, l, spec, "layer", parent, parentGivenName, config, resolve, spec.Get("view"))
 	layoutSize := cloneObj(parentGivenSize)
@@ -62,8 +64,23 @@ func newLayerModel(cc *compileCtx, spec Value, parent Model, parentGivenName str
 	return l
 }
 
-func resolveFromSpec(r Value) *resolveIndex {
+func resolveFromSpec(cc *compileCtx, r Value) *resolveIndex {
 	res := &resolveIndex{scale: map[string]string{}, axis: map[string]string{}, legend: map[string]string{}}
+	// The model keeps {scale: {}, axis: {}, legend: {}, ...duplicate(resolve)}.
+	// In 5.8 that copy is the clone package's, which makes a "__proto__"
+	// member the copy's prototype, and resolve.scale[channel] then reads a
+	// mode the copy inherits; the spread takes resolve's own members only.
+	// 6.4's structuredClone keeps "__proto__" a key, as r has it.
+	keys := keysOf
+	member := func(key string) Value { return r.Get(key) }
+	if cc.v5 {
+		r = duplicate(cc, r)
+		keys = forInKeys
+		member = func(key string) Value {
+			v, _ := r.ObjValue().Get(key)
+			return v
+		}
+	}
 	for kind, key := range []string{"scale", "axis", "legend"} {
 		if o := r.Get(key); r.IsObj() && r.ObjValue().Has(key) && !o.IsUndefined() && !isObject(o) {
 			res.prim[kind] = &o
@@ -73,7 +90,7 @@ func resolveFromSpec(r Value) *resolveIndex {
 	// mode is defaulted with ??=, so only null and undefined are unset there;
 	// a guide's is read with || 'shared', so any falsy one is.
 	fill := func(dst map[string]string, v Value, nullishOnly bool) {
-		for _, k := range keysOf(v) {
+		for _, k := range keys(v) {
 			s := v.Get(k)
 			switch {
 			case s.IsStr() && s.StrValue() != "":
@@ -83,10 +100,40 @@ func resolveFromSpec(r Value) *resolveIndex {
 			}
 		}
 	}
-	fill(res.scale, r.Get("scale"), true)
-	fill(res.axis, r.Get("axis"), false)
-	fill(res.legend, r.Get("legend"), false)
+	fill(res.scale, member("scale"), true)
+	fill(res.axis, member("axis"), false)
+	fill(res.legend, member("legend"), false)
 	return res
+}
+
+// forInKeys is the keys `for (k in v)` visits for an object: its own, then
+// those of its prototype chain it does not shadow (an array prototype's
+// indexes). Object.prototype's members are not enumerable.
+func forInKeys(v Value) []string {
+	if !v.IsObj() {
+		return keysOf(v)
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(k string) {
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	q := v
+	for depth := 0; depth <= jsval.MaxValueDepth && q.IsObj(); depth++ {
+		for _, k := range q.ObjValue().Keys() {
+			add(k)
+		}
+		q = q.ObjValue().Prototype()
+	}
+	if q.IsArr() {
+		for i := 0; i < q.Len(); i++ {
+			add(strconv.Itoa(i))
+		}
+	}
+	return out
 }
 
 func (l *layerModel) children() []Model { return l.kids }
@@ -249,7 +296,7 @@ func newConcatModel(cc *compileCtx, spec Value, parent Model, parentGivenName st
 	c := &concatModel{}
 	var resolve *resolveIndex
 	if r := spec.Get("resolve"); r.IsObj() {
-		resolve = resolveFromSpec(r)
+		resolve = resolveFromSpec(cc, r)
 	}
 	c.modelBase = newModelBase(cc, c, spec, "concat", parent, parentGivenName, config, resolve, undef)
 	if ax := spec.Get("resolve").Get("axis"); strIs(ax.Get("x"), "shared") || strIs(ax.Get("y"), "shared") {

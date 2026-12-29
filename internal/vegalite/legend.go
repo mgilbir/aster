@@ -444,14 +444,14 @@ func gradientLengthSignal(m *unitModel, sizeType string, min, max Value) Value {
 // ---- legend encode ----
 
 func getConditionValue(cc *compileCtx, channelDef Value, reducer func(v, cond Value) Value) Value {
-	if hasConditionalValueDef(channelDef) {
+	if hasConditionalValueDef(cc, channelDef) {
 		acc := channelDef.Get("value")
 		for _, c := range arrayOf(channelDef.Get("condition")) {
 			cc.work(1)
 			acc = reducer(acc, c)
 		}
 		return acc
-	} else if isValueDef(channelDef) {
+	} else if isValueDef(cc, channelDef) {
 		return channelDef.Get("value")
 	}
 	return undef

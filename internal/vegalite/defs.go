@@ -224,6 +224,12 @@ func isBinnedTimeUnit(cc *compileCtx, tu Value) bool {
 	if isObject(tu) {
 		return tu.Get("binned").IsTruthy()
 	}
+	// Upstream's isBinnedTimeUnitString is timeUnit?.startsWith('binned'): a
+	// number or boolean is not nullish, so it calls an undefined method. Some
+	// callers (valueArray) pass a field definition's timeUnit unguarded.
+	if !tu.IsNullish() && !tu.IsStr() {
+		throw("timeUnit?.startsWith is not a function")
+	}
 	return tu.IsStr() && strings.HasPrefix(tu.StrValue(), "binned")
 }
 
@@ -459,10 +465,12 @@ var (
 	dayNames   = []string{"sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"}
 )
 
-func isDateTime(v Value) bool {
+// isDateTime asks hasProperty(o, part) for each time unit part in 6.4; 5.8
+// asks `part in o`, which a prototype the clone gave o answers too.
+func isDateTime(cc *compileCtx, v Value) bool {
 	if v.IsTruthy() && isObject(v) {
 		for _, p := range timeUnitParts {
-			if hasProperty(v, p) {
+			if cc != nil && cc.v5 && jsIn(v, p) || hasProperty(v, p) {
 				return true
 			}
 		}

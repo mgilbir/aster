@@ -20,7 +20,7 @@ func newFacetModel(cc *compileCtx, spec Value, parent Model, parentGivenName str
 	f := &facetModel{}
 	var resolve *resolveIndex
 	if r := spec.Get("resolve"); r.IsObj() {
-		resolve = resolveFromSpec(r)
+		resolve = resolveFromSpec(cc, r)
 	}
 	f.modelBase = newModelBase(cc, f, spec, "facet", parent, parentGivenName, config, resolve, undef)
 	f.child = buildModel(cc, spec.Get("spec"), f, f.getName("child"), nil, config, depth+1)

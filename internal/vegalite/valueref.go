@@ -8,7 +8,7 @@ import (
 
 func datumDefToExpr(cc *compileCtx, dd Value) string {
 	datum := dd.Get("datum")
-	if isDateTime(datum) {
+	if isDateTime(cc, datum) {
 		return dateTimeToExpr(cc, datum)
 	}
 	return stringifyText(cc, datum) // `${stringify(datum)}`
@@ -53,7 +53,7 @@ func valueRefForFieldOrDatumDef(cc *compileCtx, fd Value, scaleName string, opt 
 	if isDatumDefOf(cc, fd) {
 		datum := fd.Get("datum")
 		switch {
-		case isDateTime(datum):
+		case isDateTime(cc, datum):
 			ref.Set("signal", jsval.Str(dateTimeToExpr(cc, datum)))
 		case isSignalRef(cc, datum):
 			ref.Set("signal", datum.Get("signal"))
@@ -193,7 +193,7 @@ func midPoint(cc *compileCtx, p midPointParams) Value {
 				band = coalesce(bandPosition, p.channelDef.Get("bandPosition"), jsval.Num(0.5))
 			}
 			return valueRefForFieldOrDatumDef(cc, p.channelDef, p.scaleName, opt, refOffsetBand{offset: p.offset, band: band})
-		} else if isValueDef(p.channelDef) {
+		} else if isValueDef(cc, p.channelDef) {
 			value := p.channelDef.Get("value")
 			o := cloneObj(widthHeightValueOrSignalRef(cc, p.channel, value).ObjValue())
 			if p.offset.IsTruthy() {
@@ -250,7 +250,9 @@ func getConditionalValueRefForIncludingInvalidValue(cc *compileCtx, scaleChannel
 }
 
 func refForInvalidValues(cc *compileCtx, includeAs Value, scale *scaleComponent, scaleName string) Value {
-	if isObject(includeAs) && includeAs.IsObj() && includeAs.ObjValue().Has("value") {
+	// isScaleInvalidDataIncludeAsValue: isObject(includeAs) && 'value' in
+	// includeAs, which a prototype the config merge gave it answers too.
+	if isObject(includeAs) && jsIn(includeAs, "value") {
 		v := includeAs.Get("value")
 		if isSignalRef(cc, v) {
 			return mkv("signal", v.Get("signal"))

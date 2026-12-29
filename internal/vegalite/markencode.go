@@ -274,11 +274,11 @@ func textEncode(m *unitModel, channel string) Value {
 
 func textRef(cc *compileCtx, channelDef Value, config Value, expr string) Value {
 	if channelDef.IsTruthy() {
-		if isValueDef(channelDef) {
+		if isValueDef(cc, channelDef) {
 			return signalOrValueRef(cc, channelDef.Get("value"))
 		}
 		if isFieldOrDatumDef(cc, channelDef) {
-			format, formatType := getFormatMixins(channelDef)
+			format, formatType := getFormatMixins(cc, channelDef)
 			return formatSignalRef(cc, formatSignalOpts{fieldOrDatumDef: channelDef, format: format, formatType: formatType, expr: expr, config: config})
 		}
 	}
@@ -291,7 +291,7 @@ func zindexEncode(m *unitModel) Value {
 	cc := m.b().ctx
 
 	order := m.encoding.Get("order")
-	if !isPathMark(m.mark()) && isValueDef(order) {
+	if !isPathMark(m.mark()) && isValueDef(cc, order) {
 		return wrapCondition(cc, wrapConditionOpts{
 			model: m, channelDef: order, vgChannel: "zindex",
 			mainRefFn: func(cd Value) Value { return signalOrValueRef(m.ctx, cd.Get("value")) },
@@ -496,14 +496,14 @@ func tooltipData(cc *compileCtx, encoding Value, stack *stackProperties, config 
 			if isBinned(fd.Get("bin")) && fd2.IsTruthy() {
 				startField := vgField(cc, fd, fieldRefOption{expr: expr})
 				endField := vgField(cc, fd2, fieldRefOption{expr: expr})
-				format, formatType := getFormatMixins(fd)
+				format, formatType := getFormatMixins(cc, fd)
 				value = tipValue{binFormatExpression(cc, startField, endField, format, formatType, jsval.Obj(formatConfig)), true}
 				hasValue = true
 				toSkip[channel2] = true
 			}
 		}
 		if (isXorY(channel) || channel == chTheta || channel == chRadius) && stack != nil && stack.fieldChannel == channel && stack.offset == "normalize" {
-			format, formatType := getFormatMixins(fd)
+			format, formatType := getFormatMixins(cc, fd)
 			value = signalOrUndefined(formatSignalRef(cc, formatSignalOpts{fieldOrDatumDef: fd, format: format, formatType: formatType, expr: expr, config: jsval.Obj(formatConfig), normalizeStack: true}))
 			hasValue = true
 		}
@@ -556,7 +556,7 @@ func tooltipTextRef(cc *compileCtx, channelDef Value, config Value, expr string)
 
 func addLineBreaksToTooltip(cc *compileCtx, channelDef Value, config Value, expr string) Value {
 	if isFieldDef(cc, channelDef) && isDiscreteType(channelDefType(channelDef)) && !channelDef.Get("timeUnit").IsTruthy() {
-		format, formatType := getFormatMixins(channelDef)
+		format, formatType := getFormatMixins(cc, channelDef)
 		if !format.IsTruthy() && !formatType.IsTruthy() {
 			fieldString := expr + `["` + channelDef.Get("field").AsString() + `"]`
 			return mkv("signal", "isValid("+fieldString+") ? isArray("+fieldString+") ? join("+fieldString+", '\\n') : "+fieldString+` : ""+`+fieldString)

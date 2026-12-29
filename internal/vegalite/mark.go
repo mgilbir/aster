@@ -345,7 +345,7 @@ func getSort(m *unitModel) Value {
 	encoding, stack, mark, markDef, config := m.encoding, m.stack, m.mark(), m.markDef, m.config
 	order := encoding.Get("order")
 	isNullOrFalse := func(v Value) bool { return v.IsNull() || (v.IsBool() && !v.BoolValue()) }
-	if (!order.IsArr() && isValueDef(order) && isNullOrFalse(order.Get("value"))) ||
+	if (!order.IsArr() && isValueDef(cc, order) && isNullOrFalse(order.Get("value"))) ||
 		(!order.IsTruthy() && isNullOrFalse(getMarkPropOrConfigSimple(cc, "order", markDef, config))) {
 		return undef
 	} else if (order.IsArr() || isFieldDef(cc, order)) && stack == nil {

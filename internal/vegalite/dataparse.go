@@ -300,7 +300,7 @@ func getImplicitFromFilterTransform(cc *compileCtx, t Value) *Object {
 		field := filter.Get("field").AsString()
 		if val.IsTruthy() {
 			switch {
-			case isDateTime(val):
+			case isDateTime(cc, val):
 				jsAssign(cc.realm(), implicit, field, jsval.Str("date"))
 			case val.IsNum():
 				jsAssign(cc.realm(), implicit, field, jsval.Str("number"))

@@ -101,7 +101,7 @@ func guideFormat(cc *compileCtx, fod Value, typ string, format, formatType Value
 		return undef
 	} else if format.IsUndefined() && formatType.IsUndefined() && config.Get("customFormatTypes").IsTruthy() {
 		if channelDefType(fod) == "quantitative" {
-			if config.Get("normalizedNumberFormatType").IsTruthy() && isPositionFieldOrDatumDef(fod) && strIs(fod.Get("stack"), "normalize") {
+			if config.Get("normalizedNumberFormatType").IsTruthy() && isPositionFieldOrDatumDef(cc, fod) && strIs(fod.Get("stack"), "normalize") {
 				return undef
 			}
 			if config.Get("numberFormatType").IsTruthy() {
@@ -109,7 +109,7 @@ func guideFormat(cc *compileCtx, fod Value, typ string, format, formatType Value
 			}
 		}
 	}
-	if isPositionFieldOrDatumDef(fod) && fod.Get("stack").IsStr() && fod.Get("stack").StrValue() == "normalize" && config.Get("normalizedNumberFormat").IsTruthy() {
+	if isPositionFieldOrDatumDef(cc, fod) && fod.Get("stack").IsStr() && fod.Get("stack").StrValue() == "normalize" && config.Get("normalizedNumberFormat").IsTruthy() {
 		return numberFormat("quantitative", undef, config, true)
 	}
 	if isFieldOrDatumDefForTimeFormat(cc, fod) {

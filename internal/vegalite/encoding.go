@@ -127,7 +127,7 @@ func extractTransformsFromEncoding(cc *compileCtx, oldEncoding Value, config Val
 			field, aggOp, bin, timeUnit := cd.Get("field"), cd.Get("aggregate"), cd.Get("bin"), cd.Get("timeUnit")
 			remaining := omit(cd, "field", "aggregate", "bin", "timeUnit")
 			if aggOp.IsTruthy() || timeUnit.IsTruthy() || bin.IsTruthy() {
-				guide := getGuide(cd)
+				guide := getGuide(cc, cd)
 				isTitleDefined := guide.Get("title").IsTruthy()
 				newField := vgField(cc, cd, fieldRefOption{forAs: true})
 				nf := jsval.NewObject(remaining.Len() + 2)
@@ -285,7 +285,7 @@ func initEncoding(cc *compileCtx, encoding Value, mark Value, filled bool, confi
 				continue
 			}
 		}
-		if channel == chDetail || (channel == chOrder && !channelDef.IsArr() && !isValueDef(channelDef)) || (channel == chTooltip && channelDef.IsArr()) {
+		if channel == chDetail || (channel == chOrder && !channelDef.IsArr() && !isValueDef(cc, channelDef)) || (channel == chTooltip && channelDef.IsArr()) {
 			if channelDef.IsTruthy() {
 				if channel == chOrder {
 					def := encoding.Get(channel)
@@ -308,7 +308,7 @@ func initEncoding(cc *compileCtx, encoding Value, mark Value, filled bool, confi
 		} else {
 			if channel == chTooltip && channelDef.IsNull() {
 				normalized.Set(channel, jsval.Null)
-			} else if !isFieldDef(cc, channelDef) && !isDatumDefOf(cc, channelDef) && !isValueDef(channelDef) && !isConditionalDef(cc, channelDef) && !isSignalRef(cc, channelDef) {
+			} else if !isFieldDef(cc, channelDef) && !isDatumDefOf(cc, channelDef) && !isValueDef(cc, channelDef) && !isConditionalDef(cc, channelDef) && !isSignalRef(cc, channelDef) {
 				cc.warn(msgEmptyFieldDef(cc, channelDef, channel))
 				continue
 			} else {

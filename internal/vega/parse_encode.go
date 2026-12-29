@@ -594,6 +594,12 @@ func (c *encCompiler) scaleRefFn(s jsval.Value) valueFn {
 }
 
 func (c *encCompiler) scaleTerm(enc jsval.Value, value valueFn, haveValue bool) term {
+	// Upstream's generated source names the scale only where it is used (a
+	// range, a value or a band): {scale: "x"} alone is the constant 0, and
+	// the operator does not depend on the scale (or its signal).
+	if enc.Get("range").IsNullish() && !haveValue && !enc.Get("band").IsTruthy() {
+		return term{a: constFn(jsval.Num(0))}
+	}
 	scale := c.scaleRefFn(enc.Get("scale"))
 	if r := enc.Get("range"); !r.IsNullish() {
 		f := jsval.ToNumber(r)

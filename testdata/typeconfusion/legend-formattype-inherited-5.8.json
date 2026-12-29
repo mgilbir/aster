@@ -1,0 +1,1 @@
+{"mark": "point", "encoding": {"x": {"field": "a", "type": "quantitative"}, "color": {"field": "b", "type": "quantitative", "__proto__": {"legend": {"format": "x", "formatType": "foo"}}}}, "data": {"values": [{"a": 1, "b": 2, "c": "x", "d": "2020-01-05"}, {"a": 2, "b": 3, "c": "y", "d": "2020-03-07"}]}}

@@ -972,7 +972,7 @@ func mergeEncoding(cc *compileCtx, parentEncoding, encoding Value, layer bool) V
 				merged.Set(channel, jsval.Obj(o))
 			case channelDef.IsTruthy() || channelDef.IsNull():
 				merged.Set(channel, channelDef)
-			case layer || isValueDef(parentChannelDef) || isSignalRef(cc, parentChannelDef) || isFieldOrDatumDef(cc, parentChannelDef) || parentChannelDef.IsArr():
+			case layer || isValueDef(cc, parentChannelDef) || isSignalRef(cc, parentChannelDef) || isFieldOrDatumDef(cc, parentChannelDef) || parentChannelDef.IsArr():
 				merged.Set(channel, parentChannelDef)
 			}
 		}
@@ -1273,10 +1273,14 @@ func replaceRepeaterInEncoding(cc *compileCtx, encoding, repeater Value) Value {
 // referenced repeat value does not exist (upstream returns undefined).
 func replaceRepeatInProp(cc *compileCtx, prop string, o, repeater Value) (Value, bool) {
 	val := o.Get(prop)
-	if cc.v5 && val.IsTruthy() && !val.IsStr() {
-		jsIn(val, "repeat") // 5.8's isRepeatRef: field && !isString(field) && 'repeat' in field
+	repeatRef := isRepeatRef(val)
+	if cc.v5 {
+		// 5.8's isRepeatRef: field && !isString(field) && 'repeat' in field,
+		// a TypeError on another truthy primitive, and true for a repeat
+		// the field inherits from a prototype the clone gave it.
+		repeatRef = val.IsTruthy() && !val.IsStr() && jsIn(val, "repeat")
 	}
-	if isRepeatRef(val) {
+	if repeatRef {
 		key := val.Get("repeat").AsString()
 		if repeater.IsObj() && repeater.ObjValue().Has(key) {
 			c := cloneObj(o.ObjValue())

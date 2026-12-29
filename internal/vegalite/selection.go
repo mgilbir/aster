@@ -510,7 +510,7 @@ func assembleInitExprOK(cc *compileCtx, init Value, wrap func(string) string) (s
 			parts[i] = assembleInitExpr(cc, v, wrap)
 		}
 		return "[" + joinCC(cc, parts, ", ") + "]", true
-	} else if isDateTime(init) {
+	} else if isDateTime(cc, init) {
 		return applyWrap(wrap, dateTimeToExpr(cc, init)), true
 	}
 	b := newSbuf(cc)
@@ -538,7 +538,7 @@ func assembleInitValue(cc *compileCtx, init Value, loc *time.Location) Value {
 			items[i] = assembleInitValue(cc, v, loc)
 		}
 		return jsval.Arr(items)
-	} else if isDateTime(init) {
+	} else if isDateTime(cc, init) {
 		return jsval.Num(dateTimeToTimestamp(cc, init, loc))
 	}
 	return init
