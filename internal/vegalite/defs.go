@@ -224,6 +224,12 @@ func isBinnedTimeUnit(cc *compileCtx, tu Value) bool {
 	if isObject(tu) {
 		return tu.Get("binned").IsTruthy()
 	}
+	// Upstream's isBinnedTimeUnitString is timeUnit?.startsWith('binned'): a
+	// number or boolean is not nullish, so it calls an undefined method. Some
+	// callers (valueArray) pass a field definition's timeUnit unguarded.
+	if !tu.IsNullish() && !tu.IsStr() {
+		throw("timeUnit?.startsWith is not a function")
+	}
 	return tu.IsStr() && strings.HasPrefix(tu.StrValue(), "binned")
 }
 
