@@ -28,6 +28,11 @@ var (
 	// compiled until n or the budget is reached, whichever comes first. It
 	// bounds work, it is not a pass/fail condition.
 	typeConfusionBudget = flag.Duration("typeconfusion.budget", 0, "stop after this long (0: no limit)")
+	// typeConfusionReplay replays a -typeconfusion.dump directory's mutants
+	// (NNNN-VERSION.json) in TestTypeConfusionRegressionsMatchNode instead of
+	// the recorded regressions, to see which of a search's differences
+	// remain, and on which host.
+	typeConfusionReplay = flag.String("typeconfusion.replay", "", "replay the mutants of this dump directory instead of testdata/typeconfusion")
 )
 
 // TestVegaLiteTypeConfusionMatchesNode is the differential form of
@@ -161,7 +166,11 @@ func mutantDiffers(t *testing.T, conv *aster.Converter, want oracle.Result, muta
 // or 5.8), so each stays fixed whatever the sampled corpus becomes. See
 // docs/testing.md for how a found divergence becomes one.
 func TestTypeConfusionRegressionsMatchNode(t *testing.T) {
-	files, _ := filepath.Glob("testdata/typeconfusion/*.json")
+	dir := "testdata/typeconfusion"
+	if *typeConfusionReplay != "" {
+		dir = *typeConfusionReplay
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "*.json"))
 	if len(files) == 0 {
 		t.Fatal("no regression mutants")
 	}
