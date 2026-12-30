@@ -1,8 +1,8 @@
 # Written by `go run ./internal/cmd/vectors -write`; checked by TestVectorFingerprints. Do not edit.
 internal/expr/idtables.go	896e02fb4bfd2c389c60e411159fec7941d49854f6e5ded454c06b6f9ddf43d0
 internal/expr/testdata/builtins.json.gz	4573ef9c3b55e8bea4383c51be39ecc9ab5f55fc6a398fc8b0343844c334956e
-internal/expr/testdata/expr_ny.json.gz	f04751116ba172097893ebadce7b339886d26f3c922b8e4fa9cc246ecd4b1e69
-internal/expr/testdata/expr_utc.json.gz	07c793436c3bc25c1a303c97a4806bed550acd68878c01f589c4e214ee27a12c
+internal/expr/testdata/expr_ny.json.gz	0adf74febae1be585bac1ae195d6407ae7cc0246786391cac333be6793cc4925
+internal/expr/testdata/expr_utc.json.gz	fac0a8d276bc39235607a8319ef0ef7d729e35c27575f8c8ba9d1c3382b19a1d
 internal/expr/testdata/functions.json	7ab3b5c5a748239eaaea38150d69d3951cbf81cb280063aa8f2984b9105d66ea
 internal/expr/testdata/math_bits.json.gz	14c9e7377bd7e153a65a368d1594c58ccf8fc448513cb9a7c828a652c660139b
 internal/format/testdata/calendar.jsonl.gz	5e91a1552924ac2fa6bfbd385f2595a5f628f3e12c31dcea66dfa18a5d1c177e
