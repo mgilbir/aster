@@ -325,9 +325,19 @@ async function evalOne(c) {
     return rec;
   }
   if (!pre.rows || pre.errs.length) { rec.error = pre.errs.join(' | ') || 'no rows'; return rec; }
+  if (readsClock(c)) { rec.skip = 1; return rec; }
   rec.results = compress(pre.rows.map(t => enc(t.r0)));
-  if (!c.seed && (c.e.includes('now()') || c.e.includes('datetime()'))) rec.skip = 1;
   return rec;
+}
+
+// An expression that reads the clock (now(), datetime() with no argument)
+// answers with the time it ran at, so its results would make the recording
+// differ from run to run (`now() === now() || now() !== now()` is false where
+// the millisecond turns between the first two calls and not the last two).
+// It is recorded as skipped, with no results: the tests read only its source
+// (TestGolden skips it, TestMutatedGolden mutates the expression).
+function readsClock(c) {
+  return !c.seed && (c.e.includes('now()') || c.e.includes('datetime()'));
 }
 
 // Batch evaluate the well-behaved cases quickly; anything that throws is
@@ -346,10 +356,11 @@ for (let i = 0; i < plain.length; i += BATCH) {
     const r = await evalBatch(chunk.map(c => c.e));
     if (r.rows && !r.errs.length) {
       chunk.forEach((c, j) => {
-        const rec = {e: c.e, results: compress(r.rows.map(t => enc(t['r' + j])))};
+        const rec = {e: c.e};
+        if (!readsClock(c)) rec.results = compress(r.rows.map(t => enc(t['r' + j])));
         if (c.tol) rec.tol = 1;
         if (c.date) rec.date = 1;
-        if (c.e.includes('now()') || c.e.includes('datetime()')) rec.skip = 1;
+        if (readsClock(c)) rec.skip = 1;
         results.set(c.e, rec);
       });
       ok = true;
